@@ -178,7 +178,65 @@ corepack pnpm ui:build
 - 所以前端直接打开即可，不需要 token
 - 如果以后你想改回 token 认证，需要修改 `C:\Users\Mr.P\.openclaw\openclaw.json` 里的 `gateway.auth.mode`
 
-## 9. 常见问题
+## 9. 如何获取微信二维码
+
+当前这台机器已经切换到腾讯官方微信插件方案：
+
+- 插件包：`@tencent-weixin/openclaw-weixin`
+- 登录命令：`node .\openclaw.mjs channels login --channel openclaw-weixin`
+
+### 重新拉起微信二维码
+
+在仓库目录执行：
+
+```powershell
+cd D:\projects\openclaw\openclaw
+node .\openclaw.mjs channels login --channel openclaw-weixin
+```
+
+正常情况下，终端会直接输出：
+
+1. 一张字符二维码
+2. 一个备用微信登录链接，格式通常类似：
+
+```text
+https://liteapp.weixin.qq.com/q/...
+```
+
+### 如果二维码过期
+
+这条命令通常会自动刷新二维码。
+
+如果你想手工重登，也可以先退出再重新登录：
+
+```powershell
+cd D:\projects\openclaw\openclaw
+node .\openclaw.mjs channels logout --channel openclaw-weixin
+node .\openclaw.mjs channels login --channel openclaw-weixin
+```
+
+### 如何确认微信已经连上
+
+执行：
+
+```powershell
+cd D:\projects\openclaw\openclaw
+node .\openclaw.mjs channels status --deep
+```
+
+如果看到类似下面结果，说明微信通道已经连通：
+
+```text
+openclaw-weixin ...: enabled, configured, running
+```
+
+### 补充说明
+
+- 这套官方微信方案不需要 `WeChatPadPro`
+- 也不需要 `127.0.0.1:8849`
+- 如果字符二维码不方便扫码，优先使用命令输出的 `https://liteapp.weixin.qq.com/q/...` 链接
+
+## 10. 常见问题
 
 ### 打不开前端
 
