@@ -92,6 +92,12 @@ netstat -ano -p tcp | findstr 18789
 Ctrl + C
 ```
 
+或者在终端输入
+
+```
+openclaw gateway stop
+```
+
 ### 如果是后台启动
 
 先找进程：
