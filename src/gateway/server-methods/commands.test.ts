@@ -46,6 +46,28 @@ const mockChatCommands: ChatCommandDefinition[] = [
     category: "session",
   },
   {
+    key: "skill",
+    nativeName: "skill",
+    description: "Run a skill by name.",
+    textAliases: ["/skill"],
+    acceptsArgs: true,
+    args: [
+      {
+        name: "name",
+        description: "Skill name",
+        type: "string",
+        required: true,
+      },
+      {
+        name: "input",
+        description: "Skill input",
+        type: "string",
+      },
+    ],
+    scope: "both",
+    category: "tools",
+  },
+  {
     key: "commands",
     description: "List commands",
     textAliases: ["/commands"],
@@ -283,6 +305,17 @@ describe("commands.list handler", () => {
     const skill = commands.find((c) => c.name === "code_review");
     expect(skill?.source).toBe("skill");
     expect(skill?.category).toBe("tools");
+  });
+
+  it("adds installed skill choices to the generic /skill command", () => {
+    const { payload } = callHandler();
+    const { commands } = payload as {
+      commands: Array<Record<string, unknown> & { name: string; args?: Array<Record<string, unknown>> }>;
+    };
+    const skill = requireCommand(commands, "skill");
+    expect(skill.args?.[0]?.choices).toEqual([
+      { value: "code-review", label: "code-review" },
+    ]);
   });
 
   it("always includes plugin commands regardless of scope filter", () => {

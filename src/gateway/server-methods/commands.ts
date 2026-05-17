@@ -35,6 +35,7 @@ import type { GatewayRequestHandlers, RespondFn } from "./types.js";
 type SerializedArg = NonNullable<CommandEntry["args"]>[number];
 type CommandNameSurface = "text" | "native";
 type CommandEntrySource = CommandEntry["source"];
+type SkillCommandChoice = { value: string; label: string };
 
 function clampString(value: string, maxLength: number): string {
   return value.length > maxLength ? value.slice(0, maxLength) : value;
@@ -187,6 +188,53 @@ function normalizeChoice(choice: CommandArgChoice): { value: string; label: stri
   };
 }
 
+function buildSkillCommandChoices(skillCommands: ReturnType<typeof listSkillCommandsForAgents>) {
+  const seen = new Set<string>();
+  const choices: SkillCommandChoice[] = [];
+  for (const command of skillCommands) {
+    const value = trimClampNonEmpty(command.skillName, COMMAND_CHOICE_VALUE_MAX_LENGTH);
+    if (!value) {
+      continue;
+    }
+    const normalized = canonicalCommandName(value);
+    if (!normalized || seen.has(normalized)) {
+      continue;
+    }
+    seen.add(normalized);
+    choices.push({
+      value,
+      label: clampString(value, COMMAND_CHOICE_LABEL_MAX_LENGTH),
+    });
+    if (choices.length >= COMMAND_ARG_CHOICES_MAX_ITEMS) {
+      break;
+    }
+  }
+  return choices;
+}
+
+function withSkillNameChoices(
+  cmd: ChatCommandDefinition,
+  skillChoices: readonly SkillCommandChoice[],
+): ChatCommandDefinition {
+  if (cmd.key !== "skill" || skillChoices.length === 0 || !cmd.args || cmd.args.length === 0) {
+    return cmd;
+  }
+  const [firstArg, ...restArgs] = cmd.args;
+  if (!firstArg || firstArg.type !== "string") {
+    return cmd;
+  }
+  return {
+    ...cmd,
+    args: [
+      {
+        ...firstArg,
+        choices: skillChoices,
+      },
+      ...restArgs,
+    ],
+  };
+}
+
 function mapCommand(
   cmd: ChatCommandDefinition,
   source: "native" | "skill",
@@ -261,6 +309,7 @@ export function buildCommandsListResult(params: {
   const skillCommands = listSkillCommandsForAgents({ cfg: params.cfg, agentIds: [params.agentId] });
   const chatCommands = listChatCommandsForConfig(params.cfg, { skillCommands });
   const skillKeys = new Set(skillCommands.map((sc) => `skill:${sc.skillName}`));
+  const skillChoices = buildSkillCommandChoices(skillCommands);
 
   const commands: CommandEntry[] = [];
 
@@ -270,7 +319,7 @@ export function buildCommandsListResult(params: {
     }
     commands.push(
       mapCommand(
-        cmd,
+        withSkillNameChoices(cmd, skillChoices),
         skillKeys.has(cmd.key) ? "skill" : "native",
         includeArgs,
         nameSurface,

@@ -40,6 +40,18 @@ Skills own workflows; root owns hard policy and routing.
 - Config contract: exported types, schema/help, metadata, baselines, docs aligned. Retired public keys stay retired; compat in raw migration/doctor only.
 - Prompt cache: deterministic ordering for maps/sets/registries/plugin lists/files/network results before model/tool payloads. Preserve old transcript bytes when possible.
 
+## Skills
+
+- New user-facing skills ship `SKILL.md` plus sibling `help.md`. Do not rely on ad-hoc inline help only.
+- `help.md` is the slash-help contract. Cover supported commands/args, defaults, and `/<name>` or `/<name> help` behavior.
+- Skills meant for natural-language discovery must not set `disable-model-invocation: true`.
+- Set `disable-model-invocation: true` only for intentional slash-only/manual skills. Do not use it as a convenience default.
+- Slash-invocable skills must decide `user-invocable` explicitly. If false, say why in the change.
+- Deterministic slash-to-tool skills must set both `command-dispatch: tool` and `command-tool`.
+- New skills should work through generic `/skill <name>`; dedicated `/<name>` is convenience, not the only entrypoint.
+- Keep skill `name` stable, slug-safe, and sanitize-friendly. Avoid names that depend on collision suffixes or punctuation rewriting.
+- Skill changes need proof for discovery, generic `/skill <name>`, dedicated slash entry if any, and help output.
+
 ## Commands
 
 - Runtime: Node 22+. Keep Node + Bun paths working.
