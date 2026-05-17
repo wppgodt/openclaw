@@ -171,7 +171,7 @@ function collectStableRootRuntimeAliasCandidates(params) {
 }
 
 function resolveStableRootRuntimeAliasCandidate(params) {
-  const { aliasFileName, candidates, distDir, fsImpl } = params;
+  let { aliasFileName, candidates, distDir, fsImpl } = params;
   if (candidates.length === 1) {
     return candidates[0];
   }
@@ -182,6 +182,25 @@ function resolveStableRootRuntimeAliasCandidate(params) {
       aliasFileName,
       sourceIncludes: PLUGIN_INSTALL_RUNTIME_ALIAS.sourceIncludes,
     });
+  }
+  const aliasForwarders = new Set(
+    candidates.filter((candidate) => {
+      const filePath = path.join(distDir, candidate);
+      let source;
+      try {
+        source = fsImpl.readFileSync(filePath, "utf8");
+      } catch {
+        return false;
+      }
+      return source.includes(`"./${aliasFileName}"`);
+    }),
+  );
+  const nonAliasForwarders = candidates.filter((candidate) => !aliasForwarders.has(candidate));
+  if (nonAliasForwarders.length === 1) {
+    return nonAliasForwarders[0];
+  }
+  if (nonAliasForwarders.length > 0) {
+    candidates = nonAliasForwarders;
   }
   const candidateSet = new Set(candidates);
   const wrappers = candidates.filter((candidate) => {
@@ -309,20 +328,14 @@ export function rewriteRootRuntimeImportsToStableAliases(params = {}) {
   }
   const runtimeAliasFiles = new Map();
   for (const [aliasFileName, candidates] of candidatesByAlias) {
-    if (candidates.length === 1) {
-      runtimeAliasFiles.set(candidates[0], aliasFileName);
-      continue;
-    }
-    if (aliasFileName === PLUGIN_INSTALL_RUNTIME_ALIAS.aliasFileName) {
-      const candidate = resolveRootRuntimeCandidateByMarkers({
-        distDir,
-        fsImpl,
-        aliasFileName,
-        sourceIncludes: PLUGIN_INSTALL_RUNTIME_ALIAS.sourceIncludes,
-      });
-      if (candidate) {
-        runtimeAliasFiles.set(candidate, aliasFileName);
-      }
+    const candidate = resolveStableRootRuntimeAliasCandidate({
+      distDir,
+      fsImpl,
+      aliasFileName,
+      candidates,
+    });
+    if (candidate) {
+      runtimeAliasFiles.set(candidate, aliasFileName);
     }
   }
   if (runtimeAliasFiles.size === 0) {

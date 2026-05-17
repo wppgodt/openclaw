@@ -107,8 +107,8 @@ Stop-Process -Id <PID> -Force
 当前这台机器上，常规构建建议优先用：
 
 ```powershell
-node_modules\.bin\tsdown.CMD --config-loader unrun --logLevel warn --no-clean
-node scripts/runtime-postbuild.mjs
+pnpm build
+
 ```
 
 如果你的 `pnpm install` 和完整构建链正常，也可以走仓库标准流程。
