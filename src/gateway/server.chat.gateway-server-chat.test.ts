@@ -687,6 +687,36 @@ describe("gateway server chat", () => {
     expect(collectHistoryTextValues(historyMessages)).toEqual(["hello", "real reply"]);
   });
 
+  test("inline replies keep the user turn in chat.history", async () => {
+    await withMainSessionStore(async () => {
+      const eventPromise = onceMessage(
+        ws,
+        (o) =>
+          o.type === "event" &&
+          o.event === "chat" &&
+          o.payload?.state === "final" &&
+          o.payload?.runId === "idem-webchat-inline-help",
+        8000,
+      );
+      const sendRes = await rpcReq<{ status?: string }>(ws, "chat.send", {
+        sessionKey: "main",
+        message: "/context list",
+        idempotencyKey: "idem-webchat-inline-help",
+      });
+      expect(sendRes.ok).toBe(true);
+      await eventPromise;
+
+      await vi.waitFor(async () => {
+        const historyRes = await rpcReq<{ messages?: unknown[] }>(ws, "chat.history", {
+          sessionKey: "main",
+        });
+        expect(historyRes.ok).toBe(true);
+        const historyTexts = collectHistoryTextValues(historyRes.payload?.messages ?? []);
+        expect(historyTexts).toContain("/context list");
+      });
+    });
+  });
+
   test("chat.history hides assistant announce/reply skip-only entries", async () => {
     const historyMessages = await loadChatHistoryWithMessages([
       {

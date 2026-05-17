@@ -130,14 +130,29 @@ function runSync(cmd, args, envOverride) {
 }
 
 function depsInstalled(kind) {
+  const requiredModules =
+    kind === "test"
+      ? ["vite", "dompurify", "vitest", "@vitest/browser-playwright", "playwright"]
+      : ["vite", "dompurify"];
+
+  const hasLocalModuleDir = (moduleName) => {
+    const parts = moduleName.split("/");
+    const modulePath = path.join(uiDir, "node_modules", ...parts);
+    try {
+      return fs.existsSync(modulePath);
+    } catch {
+      return false;
+    }
+  };
+
+  if (requiredModules.every((moduleName) => hasLocalModuleDir(moduleName))) {
+    return true;
+  }
+
   try {
     const require = createRequire(path.join(uiDir, "package.json"));
-    require.resolve("vite");
-    require.resolve("dompurify");
-    if (kind === "test") {
-      require.resolve("vitest");
-      require.resolve("@vitest/browser-playwright");
-      require.resolve("playwright");
+    for (const moduleName of requiredModules) {
+      require.resolve(moduleName);
     }
     return true;
   } catch {
@@ -157,6 +172,29 @@ function resolveScriptAction(action) {
   }
   if (action === "test") {
     return "test";
+  }
+  return null;
+}
+
+function resolveLocalUiCommand(action, extraArgs = []) {
+  const ext = process.platform === "win32" ? ".CMD" : "";
+  if (action === "dev") {
+    return {
+      cmd: path.join(uiDir, "node_modules", ".bin", `vite${ext}`),
+      args: extraArgs,
+    };
+  }
+  if (action === "build") {
+    return {
+      cmd: path.join(uiDir, "node_modules", ".bin", `vite${ext}`),
+      args: ["build", ...extraArgs],
+    };
+  }
+  if (action === "test") {
+    return {
+      cmd: path.join(uiDir, "node_modules", ".bin", `vitest${ext}`),
+      args: ["run", "--config", "vitest.config.ts", ...extraArgs],
+    };
   }
   return null;
 }
@@ -189,6 +227,12 @@ export function main(argv = process.argv.slice(2)) {
     const installEnv = process.env;
     const installArgs = ["install"];
     runSync(runner.cmd, installArgs, installEnv);
+  }
+
+  const localCommand = resolveLocalUiCommand(action, rest);
+  if (localCommand?.cmd && fs.existsSync(localCommand.cmd)) {
+    run(localCommand.cmd, localCommand.args);
+    return;
   }
 
   run(runner.cmd, ["run", script, ...rest]);

@@ -161,6 +161,16 @@ function extractBlockedToolReason(result: unknown): string | null {
   return typeof reason === "string" && reason.trim() ? reason.trim() : null;
 }
 
+function shouldReplyWithSkillHelp(args: string | undefined, helpText: string | undefined): boolean {
+  if (!helpText) {
+    return false;
+  }
+  if (!args) {
+    return true;
+  }
+  return normalizeOptionalLowercaseString(args) === "help";
+}
+
 export async function handleInlineActions(params: {
   ctx: MsgContext;
   sessionCtx: TemplateContext;
@@ -253,7 +263,7 @@ export async function handleInlineActions(params: {
     // `/skill …` needs the full skill command list.
     (slashCommandName === "skill" || !getBuiltinSlashCommands().has(slashCommandName));
   const skillCommands =
-    shouldLoadSkillCommands && params.skillCommands
+    shouldLoadSkillCommands && params.skillCommands && params.skillCommands.length > 0
       ? params.skillCommands
       : shouldLoadSkillCommands
         ? (await loadSkillCommandsRuntime()).listSkillCommandsForWorkspace({
@@ -279,6 +289,14 @@ export async function handleInlineActions(params: {
       );
       typing.cleanup();
       return { kind: "reply", reply: undefined };
+    }
+
+    if (shouldReplyWithSkillHelp(skillInvocation.args, skillInvocation.command.helpText)) {
+      typing.cleanup();
+      return {
+        kind: "reply",
+        reply: { text: skillInvocation.command.helpText ?? "" },
+      };
     }
 
     const dispatch = skillInvocation.command.dispatch;

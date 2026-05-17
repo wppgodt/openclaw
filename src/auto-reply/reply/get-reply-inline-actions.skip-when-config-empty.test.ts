@@ -8,13 +8,19 @@ import { stripInlineStatus } from "./reply-inline.js";
 import { buildTestCtx } from "./test-ctx.js";
 import type { TypingController } from "./typing.js";
 
-const { buildStatusReplyMock, createOpenClawToolsMock, getChannelPluginMock, handleCommandsMock } =
-  vi.hoisted(() => ({
-    buildStatusReplyMock: vi.fn(),
-    createOpenClawToolsMock: vi.fn(),
-    getChannelPluginMock: vi.fn(),
-    handleCommandsMock: vi.fn(),
-  }));
+const {
+  buildStatusReplyMock,
+  createOpenClawToolsMock,
+  getChannelPluginMock,
+  handleCommandsMock,
+  listSkillCommandsForWorkspaceMock,
+} = vi.hoisted(() => ({
+  buildStatusReplyMock: vi.fn(),
+  createOpenClawToolsMock: vi.fn(),
+  getChannelPluginMock: vi.fn(),
+  handleCommandsMock: vi.fn(),
+  listSkillCommandsForWorkspaceMock: vi.fn(),
+}));
 
 type HandleInlineActionsInput = Parameters<
   typeof import("./get-reply-inline-actions.js").handleInlineActions
@@ -27,6 +33,10 @@ vi.mock("./commands.runtime.js", () => ({
 
 vi.mock("../../agents/openclaw-tools.runtime.js", () => ({
   createOpenClawTools: (...args: unknown[]) => createOpenClawToolsMock(...args),
+}));
+
+vi.mock("../skill-commands.runtime.js", () => ({
+  listSkillCommandsForWorkspace: (...args: unknown[]) => listSkillCommandsForWorkspaceMock(...args),
 }));
 
 vi.mock("../../channels/plugins/index.js", () => ({
@@ -576,6 +586,132 @@ describe("handleInlineActions", () => {
     expect(requireRecord(commandArgs.ctx, "handleCommands ctx").Body).toBe(
       "Act as an engineering advisor.\n\nFocus on:\nbuild me a deployment plan",
     );
+  });
+
+  it("returns skill help when the direct slash command is invoked without args", async () => {
+    const typing = createTypingController();
+    const ctx = buildTestCtx({
+      Body: "/stock_monitor",
+      CommandBody: "/stock_monitor",
+    });
+    const skillCommands: SkillCommandSpec[] = [
+      {
+        name: "stock_monitor",
+        skillName: "stock-monitor",
+        description: "Stock monitor",
+        helpText: "📊 /stock-monitor\n\n帮助文本",
+      },
+    ];
+
+    const result = await handleInlineActions(
+      createHandleInlineActionsInput({
+        ctx,
+        typing,
+        cleanedBody: "/stock_monitor",
+        command: {
+          isAuthorizedSender: true,
+          rawBodyNormalized: "/stock_monitor",
+          commandBodyNormalized: "/stock_monitor",
+        },
+        overrides: {
+          allowTextCommands: true,
+          cfg: { commands: { text: true } },
+          skillCommands,
+        },
+      }),
+    );
+
+    expect(result).toEqual({
+      kind: "reply",
+      reply: { text: "📊 /stock-monitor\n\n帮助文本" },
+    });
+    expect(handleCommandsMock).not.toHaveBeenCalled();
+  });
+
+  it("returns skill help when the direct slash command is invoked with help", async () => {
+    const typing = createTypingController();
+    const ctx = buildTestCtx({
+      Body: "/stock-monitor help",
+      CommandBody: "/stock-monitor help",
+    });
+    const skillCommands: SkillCommandSpec[] = [
+      {
+        name: "stock_monitor",
+        skillName: "stock-monitor",
+        description: "Stock monitor",
+        helpText: "📊 /stock-monitor\n\n帮助文本",
+        dispatch: {
+          kind: "tool",
+          toolName: "stock_monitor",
+          argMode: "raw",
+        },
+      },
+    ];
+
+    const result = await handleInlineActions(
+      createHandleInlineActionsInput({
+        ctx,
+        typing,
+        cleanedBody: "/stock-monitor help",
+        command: {
+          isAuthorizedSender: true,
+          rawBodyNormalized: "/stock-monitor help",
+          commandBodyNormalized: "/stock-monitor help",
+        },
+        overrides: {
+          allowTextCommands: true,
+          cfg: { commands: { text: true } },
+          skillCommands,
+        },
+      }),
+    );
+
+    expect(result).toEqual({
+      kind: "reply",
+      reply: { text: "📊 /stock-monitor\n\n帮助文本" },
+    });
+    expect(createOpenClawToolsMock).not.toHaveBeenCalled();
+  });
+
+  it("lazy-loads skill commands when the directive stage passes an empty skill command list", async () => {
+    const typing = createTypingController();
+    const ctx = buildTestCtx({
+      Body: "/stock-monitor",
+      CommandBody: "/stock-monitor",
+    });
+    listSkillCommandsForWorkspaceMock.mockReturnValue([
+      {
+        name: "stock_monitor",
+        skillName: "stock-monitor",
+        description: "Stock monitor",
+        helpText: "馃搳 /stock-monitor\n\n甯姪鏂囨湰",
+      },
+    ] satisfies SkillCommandSpec[]);
+
+    const result = await handleInlineActions(
+      createHandleInlineActionsInput({
+        ctx,
+        typing,
+        cleanedBody: "/stock-monitor",
+        command: {
+          isAuthorizedSender: true,
+          rawBodyNormalized: "/stock-monitor",
+          commandBodyNormalized: "/stock-monitor",
+        },
+        overrides: {
+          allowTextCommands: true,
+          cfg: { commands: { text: true } },
+          skillCommands: [],
+        },
+      }),
+    );
+
+    expect(result).toEqual({
+      kind: "reply",
+      reply: { text: "馃搳 /stock-monitor\n\n甯姪鏂囨湰" },
+    });
+    expect(listSkillCommandsForWorkspaceMock).toHaveBeenCalledTimes(1);
+    expect(handleCommandsMock).not.toHaveBeenCalled();
   });
 
   it("passes requesterAgentIdOverride into inline tool runtimes", async () => {

@@ -15,6 +15,7 @@ import { stageSandboxMedia } from "../../auto-reply/reply/stage-sandbox-media.js
 import type { MsgContext, TemplateContext } from "../../auto-reply/templating.js";
 import { extractCanvasFromText } from "../../chat/canvas-render.js";
 import { resolveSessionFilePath } from "../../config/sessions.js";
+import { appendSessionTranscriptMessage } from "../../config/sessions/transcript-append.js";
 import { streamSessionTranscriptLines } from "../../config/sessions/transcript-stream.js";
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import {
@@ -1352,6 +1353,14 @@ function ensureTranscriptFile(params: { transcriptPath: string; sessionId: strin
   }
 }
 
+function resolveWebchatTranscriptSessionId(params: {
+  latestEntrySessionId?: string;
+  backingSessionId?: string;
+  clientRunId: string;
+}): string {
+  return params.latestEntrySessionId ?? params.backingSessionId ?? params.clientRunId;
+}
+
 async function transcriptHasIdempotencyKey(
   transcriptPath: string,
   idempotencyKey: string,
@@ -2319,10 +2328,11 @@ export const chatHandlers: GatewayRequestHandlers = {
             async () => {
               const { storePath: latestStorePath, entry: latestEntry } =
                 loadSessionEntry(sessionKey);
-              const resolvedSessionId = latestEntry?.sessionId ?? backingSessionId;
-              if (!resolvedSessionId) {
-                return;
-              }
+              const resolvedSessionId = resolveWebchatTranscriptSessionId({
+                latestEntrySessionId: latestEntry?.sessionId,
+                backingSessionId,
+                clientRunId,
+              });
               const transcriptPath = resolveTranscriptPath({
                 sessionId: resolvedSessionId,
                 storePath: latestStorePath,
@@ -2352,16 +2362,60 @@ export const chatHandlers: GatewayRequestHandlers = {
         })();
         await userTranscriptUpdatePromise;
       };
+      const persistNonAgentUserTranscriptMessage = async () => {
+        const { storePath: latestStorePath, entry: latestEntry } = loadSessionEntry(sessionKey);
+        const resolvedSessionId = resolveWebchatTranscriptSessionId({
+          latestEntrySessionId: latestEntry?.sessionId,
+          backingSessionId,
+          clientRunId,
+        });
+        const transcriptPath = resolveTranscriptPath({
+          sessionId: resolvedSessionId,
+          storePath: latestStorePath,
+          sessionFile: latestEntry?.sessionFile ?? entry?.sessionFile,
+        });
+        if (!transcriptPath) {
+          return;
+        }
+        const ensured = ensureTranscriptFile({
+          transcriptPath,
+          sessionId: resolvedSessionId,
+        });
+        if (!ensured.ok) {
+          throw new Error(ensured.error ?? "failed to ensure transcript file");
+        }
+        const persistedImages = await persistedImagesPromise;
+        const { messageId, message } = await appendSessionTranscriptMessage({
+          transcriptPath,
+          sessionId: resolvedSessionId,
+          config: cfg,
+          message: {
+            ...buildChatSendTranscriptMessage({
+              message: parsedMessage,
+              savedImages: persistedImages,
+              timestamp: now,
+            }),
+            idempotencyKey: `${clientRunId}:user`,
+          },
+        });
+        emitSessionTranscriptUpdate({
+          sessionFile: transcriptPath,
+          sessionKey,
+          message,
+          messageId,
+        });
+      };
       let transcriptMediaRewriteDone = false;
       const rewriteUserTranscriptMedia = async () => {
         if (transcriptMediaRewriteDone) {
           return;
         }
         const { storePath: latestStorePath, entry: latestEntry } = loadSessionEntry(sessionKey);
-        const resolvedSessionId = latestEntry?.sessionId ?? backingSessionId;
-        if (!resolvedSessionId) {
-          return;
-        }
+        const resolvedSessionId = resolveWebchatTranscriptSessionId({
+          latestEntrySessionId: latestEntry?.sessionId,
+          backingSessionId,
+          clientRunId,
+        });
         const transcriptPath = resolveTranscriptPath({
           sessionId: resolvedSessionId,
           storePath: latestStorePath,
@@ -2395,7 +2449,11 @@ export const chatHandlers: GatewayRequestHandlers = {
           return;
         }
         const { storePath: latestStorePath, entry: latestEntry } = loadSessionEntry(sessionKey);
-        const sessionId = latestEntry?.sessionId ?? backingSessionId ?? clientRunId;
+        const sessionId = resolveWebchatTranscriptSessionId({
+          latestEntrySessionId: latestEntry?.sessionId,
+          backingSessionId,
+          clientRunId,
+        });
         const resolvedTranscriptPath = resolveTranscriptPath({
           sessionId,
           storePath: latestStorePath,
@@ -2550,7 +2608,6 @@ export const chatHandlers: GatewayRequestHandlers = {
               // assistant turn, so it appends a gateway-injected assistant entry before
               // broadcasting the final UI event.
               if (!agentRunStarted) {
-                await emitUserTranscriptUpdate();
                 const btwReplies = deliveredReplies
                   .map((entry) => entry.payload)
                   .filter(isBtwReplyPayload);
@@ -2578,6 +2635,11 @@ export const chatHandlers: GatewayRequestHandlers = {
                     sessionKey,
                   });
                 } else {
+                  if (trimmedMessage.startsWith("/")) {
+                    await persistNonAgentUserTranscriptMessage();
+                  } else if (deliveredReplies.length > 0) {
+                    await emitUserTranscriptUpdate();
+                  }
                   const rawFinalPayloads = appendedWebchatAgentMedia
                     ? []
                     : deliveredReplies
@@ -2597,7 +2659,6 @@ export const chatHandlers: GatewayRequestHandlers = {
                     sessionId,
                     storePath: latestStorePath,
                     sessionFile: latestEntry?.sessionFile ?? entry?.sessionFile,
-                    agentId,
                   });
                   const mediaLocalRoots = appendLocalMediaParentRoots(
                     getAgentScopedMediaLocalRoots(cfg, agentId),
@@ -2682,7 +2743,6 @@ export const chatHandlers: GatewayRequestHandlers = {
                       sessionId,
                       storePath: latestStorePath,
                       sessionFile: latestEntry?.sessionFile,
-                      agentId,
                       createIfMissing: true,
                       cfg,
                     });

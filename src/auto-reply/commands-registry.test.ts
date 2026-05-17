@@ -291,6 +291,25 @@ describe("commands registry", () => {
     });
   });
 
+  it("uses hyphenated skill names for text aliases while keeping underscored native names", () => {
+    const skillCommands = [
+      {
+        name: "stock_account",
+        skillName: "stock-account",
+        description: "Read stock account",
+      },
+    ];
+    const commands = listChatCommandsForConfig(
+      {
+        commands: { config: false, plugins: false, debug: false },
+      },
+      { skillCommands },
+    );
+    const command = commands.find((spec) => spec.key === "skill:stock-account");
+    expect(command?.nativeName).toBe("stock_account");
+    expect(command?.textAliases).toEqual(["/stock-account", "/stock_account"]);
+  });
+
   it("applies discord native command overrides", () => {
     installDiscordNativeCommandOverrides();
     const native = listNativeCommandSpecsForConfig(

@@ -218,6 +218,12 @@ instructions to reference the skill folder path.
 <ParamField path="command-arg-mode" type='"raw"' default="raw">
   For tool dispatch, forwards the raw args string to the tool (no core parsing). The tool is invoked with `{ command: "<raw args>", commandName: "<slash command>", skillName: "<skill name>" }`.
 </ParamField>
+<ParamField path="command-help" type="string">
+  Optional deterministic help text returned when users send `/<skill>` or `/<skill> help`. Multi-line YAML block scalars are supported.
+</ParamField>
+
+If `command-help` is omitted, OpenClaw also looks for a sibling `help.md` file in
+the skill directory and uses that content for `/<skill>` help replies.
 
 ## Gating (load-time filters)
 

@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import { loadEnabledClaudeBundleCommands } from "../../plugins/bundle-commands.js";
@@ -55,6 +57,26 @@ function resolveUniqueSkillCommandName(base: string, used: Set<string>): string 
     }
   }
   return `${base.slice(0, Math.max(1, SKILL_COMMAND_MAX_LENGTH - 2))}_x`;
+}
+
+function resolveSkillCommandHelpText(entry: SkillEntry): string | undefined {
+  const frontmatterHelp =
+    entry.frontmatter?.["command-help"] ?? entry.frontmatter?.["command_help"] ?? "";
+  const trimmedFrontmatterHelp = frontmatterHelp.trim();
+  if (trimmedFrontmatterHelp) {
+    return trimmedFrontmatterHelp;
+  }
+
+  const helpPath = path.join(path.dirname(entry.skill.filePath), "help.md");
+  try {
+    if (!fs.existsSync(helpPath)) {
+      return undefined;
+    }
+    const raw = fs.readFileSync(helpPath, "utf8").trim();
+    return raw || undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export function buildWorkspaceSkillCommandSpecs(
@@ -157,6 +179,7 @@ export function buildWorkspaceSkillCommandSpecs(
       name: unique,
       skillName: rawName,
       description,
+      helpText: resolveSkillCommandHelpText(entry),
       ...(dispatch ? { dispatch } : {}),
     });
   }

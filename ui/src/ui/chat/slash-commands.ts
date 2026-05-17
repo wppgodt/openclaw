@@ -40,6 +40,7 @@ type CommandLike = {
   }>;
   category?: string;
   tier?: string;
+  source?: string;
 };
 
 const REMOTE_SLASH_IDENTIFIER_PATTERN = /^[a-z0-9][a-z0-9_-]*$/u;
@@ -259,6 +260,22 @@ function normalizeSlashIdentifier(raw: string): string | null {
   return normalized;
 }
 
+function canonicalSlashIdentifier(raw: string): string | null {
+  const normalized = normalizeSlashIdentifier(raw);
+  return normalized ? normalized.replace(/_+/g, "-") : null;
+}
+
+function remoteSourcePriority(source: string | undefined): number {
+  switch (source) {
+    case "plugin":
+      return 3;
+    case "skill":
+      return 2;
+    default:
+      return 1;
+  }
+}
+
 function clampText(value: unknown, maxLength: number): string {
   const text = typeof value === "string" ? value : "";
   return text.length > maxLength ? text.slice(0, maxLength) : text;
@@ -383,6 +400,7 @@ function normalizeCommandEntry(
     description: clampText(entry.description, MAX_REMOTE_DESCRIPTION_LENGTH),
     ...(args.length > 0 ? { args } : {}),
     category: typeof entry.category === "string" ? entry.category : undefined,
+    source: typeof entry.source === "string" ? entry.source : undefined,
   };
 }
 
@@ -393,19 +411,48 @@ function replaceSlashCommands(next: SlashCommandDef[]) {
 function buildSlashCommandsFromEntries(entries: CommandEntry[]): SlashCommandDef[] {
   const local = buildLocalSlashCommands();
   const reservedLocalNames = buildReservedLocalSlashNames(local);
-  const mapped = entries
-    .slice(0, MAX_REMOTE_COMMANDS)
-    .map((entry) => normalizeCommandEntry(entry, reservedLocalNames))
-    .filter((command): command is CommandLike => command !== null)
-    .map((command) => toSlashCommand(command, "remote"))
-    .filter((command): command is SlashCommandDef => command !== null);
   const deduped = new Map<string, SlashCommandDef>();
-  for (const command of [...local, ...mapped]) {
+  for (const command of local) {
     const key = normalizeLowercaseStringOrEmpty(command.name);
     if (!key || deduped.has(key)) {
       continue;
     }
     deduped.set(key, command);
+  }
+  for (const entry of entries.slice(0, MAX_REMOTE_COMMANDS)) {
+    const normalized = normalizeCommandEntry(entry, reservedLocalNames);
+    if (!normalized) {
+      continue;
+    }
+    const command = toSlashCommand(normalized, "remote");
+    if (!command) {
+      continue;
+    }
+    const exactKey = normalizeLowercaseStringOrEmpty(command.name);
+    const canonicalKey = canonicalSlashIdentifier(command.name) ?? exactKey;
+    if (!canonicalKey) {
+      continue;
+    }
+    const existing = deduped.get(canonicalKey);
+    if (!existing) {
+      deduped.set(canonicalKey, command);
+      continue;
+    }
+    const existingExactKey = normalizeLowercaseStringOrEmpty(existing.name);
+    if (existingExactKey === exactKey) {
+      continue;
+    }
+    const existingLooksPluginStyle = existing.name.includes("-");
+    const currentLooksPluginStyle = command.name.includes("-");
+    const currentPriority = remoteSourcePriority(normalized.source);
+    const existingPriority = existingLooksPluginStyle ? remoteSourcePriority("plugin") : 1;
+    if (currentPriority > existingPriority) {
+      deduped.set(canonicalKey, command);
+      continue;
+    }
+    if (currentPriority === existingPriority && !existingLooksPluginStyle && currentLooksPluginStyle) {
+      deduped.set(canonicalKey, command);
+    }
   }
   return Array.from(deduped.values());
 }

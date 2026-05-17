@@ -34,6 +34,7 @@ import type { GatewayRequestHandlers, RespondFn } from "./types.js";
 
 type SerializedArg = NonNullable<CommandEntry["args"]>[number];
 type CommandNameSurface = "text" | "native";
+type CommandEntrySource = CommandEntry["source"];
 
 function clampString(value: string, maxLength: number): string {
   return value.length > maxLength ? value.slice(0, maxLength) : value;
@@ -85,6 +86,48 @@ function resolveNativeName(cmd: ChatCommandDefinition, provider?: string): strin
 
 function stripLeadingSlash(value: string): string {
   return value.startsWith("/") ? value.slice(1) : value;
+}
+
+function canonicalCommandName(value: string): string {
+  return (normalizeOptionalLowercaseString(value) ?? "").replace(/_+/g, "-");
+}
+
+function commandSourcePriority(source: CommandEntrySource): number {
+  switch (source) {
+    case "plugin":
+      return 3;
+    case "skill":
+      return 2;
+    default:
+      return 1;
+  }
+}
+
+function dedupeCommandEntries(commands: CommandEntry[]): CommandEntry[] {
+  const deduped: CommandEntry[] = [];
+  const seen = new Map<string, number>();
+  for (const command of commands) {
+    const key = canonicalCommandName(command.name);
+    if (!key) {
+      deduped.push(command);
+      continue;
+    }
+    const existingIndex = seen.get(key);
+    if (existingIndex === undefined) {
+      seen.set(key, deduped.length);
+      deduped.push(command);
+      continue;
+    }
+    const existing = deduped[existingIndex];
+    if (!existing) {
+      deduped.push(command);
+      continue;
+    }
+    if (commandSourcePriority(command.source) > commandSourcePriority(existing.source)) {
+      deduped[existingIndex] = command;
+    }
+  }
+  return deduped;
 }
 
 function resolveTextAliases(cmd: ChatCommandDefinition): string[] {
@@ -238,7 +281,7 @@ export function buildCommandsListResult(params: {
 
   commands.push(...buildPluginCommandEntries({ provider, nameSurface, cfg: params.cfg }));
 
-  return { commands: commands.slice(0, COMMAND_LIST_MAX_ITEMS) };
+  return { commands: dedupeCommandEntries(commands).slice(0, COMMAND_LIST_MAX_ITEMS) };
 }
 
 export const commandsHandlers: GatewayRequestHandlers = {

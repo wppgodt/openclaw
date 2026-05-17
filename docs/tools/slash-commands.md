@@ -239,6 +239,7 @@ User-invocable skills are also exposed as slash commands:
 
 - `/skill <name> [input]` always works as the generic entrypoint.
 - skills may also appear as direct commands like `/prose` when the skill/plugin registers them.
+- when a skill provides deterministic help, `/<skill>` and `/<skill> help` return that help text directly instead of invoking the model or tool.
 - native skill-command registration is controlled by `commands.nativeSkills` and `channels.<provider>.commands.nativeSkills`.
 - command specs can provide `descriptionLocalizations` for native surfaces that support localized descriptions, including Discord.
 

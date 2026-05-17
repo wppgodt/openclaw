@@ -18,12 +18,7 @@
 
 ## 1. 手工启动 OpenClaw
 
-### 方式 A：前台启动
-
-适合日常手工启动、看日志、排障。
-
 ```powershell
-cd D:\projects\openclaw\openclaw
 node dist/index.js gateway run --force --verbose
 ```
 
@@ -31,14 +26,6 @@ node dist/index.js gateway run --force --verbose
 
 - 当前终端会持续显示日志
 - 想停止时直接按 `Ctrl + C`
-
-### 方式 B：后台启动
-
-适合不想占用当前终端时使用。
-
-```powershell
-Start-Process -FilePath node -ArgumentList 'dist/index.js gateway run --force --verbose' -WorkingDirectory 'D:\projects\openclaw\openclaw' -WindowStyle Hidden
-```
 
 ## 2. 打开前端
 
@@ -55,8 +42,6 @@ node dist/index.js dashboard --no-open
 
 ## 3. 查看服务是否正常
 
-### 方法 A：查看健康检查
-
 浏览器打开：
 
 - `http://127.0.0.1:18789/healthz`
@@ -66,21 +51,6 @@ node dist/index.js dashboard --no-open
 ```json
 {"ok":true,"status":"live"}
 ```
-
-### 方法 B：用命令查看状态
-
-```powershell
-cd D:\projects\openclaw\openclaw
-node dist/index.js gateway status
-```
-
-### 方法 C：查看端口是否在监听
-
-```powershell
-netstat -ano -p tcp | findstr 18789
-```
-
-如果看到 `127.0.0.1:18789 LISTENING`，说明 Gateway 已经起来了。
 
 ## 4. 如何停止 OpenClaw
 
@@ -116,17 +86,42 @@ Stop-Process -Id <PID> -Force
 
 ## 5. 如何重启 OpenClaw
 
-最稳妥的方法：
-
-1. 先停掉旧进程
-2. 再重新执行启动命令
-
-后台重启常用组合：
+#### 第 1 步：停止手工启动的 Gateway 进程
 
 ```powershell
-Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'node' -and $_.CommandLine -match 'dist/index.js gateway run' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
-Start-Process -FilePath node -ArgumentList 'dist/index.js gateway run --force --verbose' -WorkingDirectory 'D:\projects\openclaw\openclaw' -WindowStyle Hidden
+Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'node' -and $_.CommandLine -match 'dist/index.js gateway run' } | Select-Object ProcessId,CommandLine
 ```
+
+确认 PID 后执行：
+
+```powershell
+Stop-Process -Id <PID> -Force
+```
+
+#### 第 2 步：重新生成最新 `dist`
+
+如果只是普通重启，且你没有改源码，这一步可以跳过。
+
+如果你刚改过 `src/`、`extensions/`、`ui/` 或运行时相关代码，必须先重建 `dist`，否则 Gateway 仍然会跑旧产物。
+
+当前这台机器上，常规构建建议优先用：
+
+```powershell
+node_modules\.bin\tsdown.CMD --config-loader unrun --logLevel warn --no-clean
+node scripts/runtime-postbuild.mjs
+```
+
+如果你的 `pnpm install` 和完整构建链正常，也可以走仓库标准流程。
+
+#### 第 3 步：重新启动 Gateway
+
+前台启动：
+
+```powershell
+node dist/index.js gateway run --force --verbose
+```
+
+# 
 
 ## 6. 如何看日志
 

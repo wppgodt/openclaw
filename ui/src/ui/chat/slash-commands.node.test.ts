@@ -228,6 +228,41 @@ describe("parseSlashCommand", () => {
     });
   });
 
+  it("keeps a single remote command when skill and plugin names differ only by hyphen vs underscore", async () => {
+    const request = async () => ({
+      commands: [
+        {
+          name: "stock_account",
+          textAliases: ["/stock_account"],
+          description: "Read stock account.",
+          source: "skill",
+          scope: "both",
+          acceptsArgs: true,
+        },
+        {
+          name: "stock-account",
+          textAliases: ["/stock-account"],
+          description: "Read stock account.",
+          source: "plugin",
+          scope: "both",
+          acceptsArgs: true,
+        },
+      ],
+    });
+
+    await refreshSlashCommands({
+      client: { request } as never,
+      agentId: "main",
+    });
+
+    expectRecordFields(requireCommandByName("stock-account"), "stock-account command", {
+      name: "stock-account",
+      description: "Read stock account.",
+    });
+    expect(SLASH_COMMANDS.find((entry) => entry.name === "stock_account")).toBeUndefined();
+    expectParsedSlash("/stock-account", { name: "stock-account" }, "");
+  });
+
   it("drops remote commands with unsafe identifiers before they reach the palette/parser", async () => {
     const request = async () => ({
       commands: [

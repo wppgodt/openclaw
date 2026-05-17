@@ -47,6 +47,13 @@
           - "extensions/migrate-claude/**"
           - "docs/cli/migrate.md"
           - "docs/install/migrating-claude.md"
+"plugin: stock-tools":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "extensions/stock-tools/**"
+          - "docs/plugins/stock-tools.md"
+          - "docs/tools/skills.md"
+          - "docs/tools/slash-commands.md"
 "plugin: bonjour":
   - changed-files:
       - any-glob-to-any-file:

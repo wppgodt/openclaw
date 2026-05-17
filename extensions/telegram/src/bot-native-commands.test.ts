@@ -526,6 +526,25 @@ describe("registerTelegramNativeCommands", () => {
     expect(replyAt(firstDeliverRepliesParams()).mediaUrl).toBe("/tmp/render.png");
   });
 
+  it("falls back to a normal reply when a metadata-driven progress result is multiline", async () => {
+    const { handler, sendMessage, deleteMessage } = registerPlugCommand({
+      args: "now",
+      command: {
+        nativeProgressMessages: { telegram: "Working on it..." },
+      },
+      result: {
+        text: "Line 1\nLine 2\nLine 3",
+      },
+    });
+
+    await handler(createPrivateCommandContext({ match: "now" }));
+
+    expect(sendMessage).toHaveBeenCalledWith(100, "Working on it...", undefined);
+    expect(editMessageTelegram).not.toHaveBeenCalled();
+    expect(deleteMessage).toHaveBeenCalledWith(100, 999);
+    expect(replyAt(firstDeliverRepliesParams()).text).toBe("Line 1\nLine 2\nLine 3");
+  });
+
   it("cleans up the progress placeholder before falling back after an edit failure", async () => {
     const { handler, sendMessage, deleteMessage } = registerPlugCommand({
       args: "now",

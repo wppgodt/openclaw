@@ -54,6 +54,8 @@ export type SkillCommandSpec = {
   description: string;
   /** Localized descriptions for native command surfaces that support them. */
   descriptionLocalizations?: Record<string, string>;
+  /** Deterministic user-facing help shown for `/<skill>` and `/<skill> help`. */
+  helpText?: string;
   /** Optional deterministic dispatch behavior for this command. */
   dispatch?: SkillCommandDispatchSpec;
   /** Native prompt template used by Claude-bundle command markdown files. */

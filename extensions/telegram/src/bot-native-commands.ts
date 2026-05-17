@@ -328,9 +328,10 @@ function hasRenderableTelegramNativeReplyPayload(result: TelegramNativeReplyPayl
 
 function isEditableTelegramProgressResult(result: TelegramNativeReplyPayload): boolean {
   const telegramData = resolveTelegramNativeReplyChannelData(result);
+  const text = typeof result.text === "string" ? result.text : "";
   return Boolean(
-    typeof result.text === "string" &&
-    result.text.trim() &&
+    text.trim() &&
+    !text.includes("\n") &&
     !result.mediaUrl &&
     (!result.mediaUrls || result.mediaUrls.length === 0) &&
     !result.interactive &&

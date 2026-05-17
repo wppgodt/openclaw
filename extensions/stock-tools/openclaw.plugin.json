@@ -1,0 +1,18 @@
+{
+  "id": "stock-tools",
+  "enabledByDefault": true,
+  "activation": {
+    "onStartup": true
+  },
+  "name": "Stock Tools",
+  "description": "Stock monitor and read-only TongHuaShun account inspection skills.",
+  "skills": ["./skills"],
+  "contracts": {
+    "tools": ["stock_monitor", "stock_account"]
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "name": "@openclaw/stock-tools",
+  "version": "2026.5.12-beta.1",
+  "private": true,
+  "description": "OpenClaw stock monitor and TongHuaShun account tools plugin",
+  "type": "module",
+  "dependencies": {
+    "typebox": "1.1.38"
+  },
+  "devDependencies": {
+    "@openclaw/plugin-sdk": "workspace:*"
+  },
+  "openclaw": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "build": {
+      "staticAssets": [
+        {
+          "source": "./scripts/read_account_summary.ps1",
+          "output": "./scripts/read_account_summary.ps1"
+        },
+        {
+          "source": "./scripts/read_account_summary.py",
+          "output": "./scripts/read_account_summary.py"
+        }
+      ]
+    }
+  }
+}

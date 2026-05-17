@@ -4,6 +4,19 @@ import type { OpenClawConfig } from "../config/types.openclaw.js";
 import { getChatCommands } from "./commands-registry.data.js";
 import type { ChatCommandDefinition } from "./commands-registry.types.js";
 
+function resolveSkillTextAliases(spec: SkillCommandSpec): string[] {
+  const aliases = new Set<string>();
+  const skillName = spec.skillName.trim();
+  if (skillName) {
+    aliases.add(`/${skillName}`);
+  }
+  const commandName = spec.name.trim();
+  if (commandName) {
+    aliases.add(`/${commandName}`);
+  }
+  return Array.from(aliases);
+}
+
 function buildSkillCommandDefinitions(skillCommands?: SkillCommandSpec[]): ChatCommandDefinition[] {
   if (!skillCommands || skillCommands.length === 0) {
     return [];
@@ -13,7 +26,7 @@ function buildSkillCommandDefinitions(skillCommands?: SkillCommandSpec[]): ChatC
       key: `skill:${spec.skillName}`,
       nativeName: spec.name,
       description: spec.description,
-      textAliases: [`/${spec.name}`],
+      textAliases: resolveSkillTextAliases(spec),
       acceptsArgs: true,
       argsParsing: "none",
       scope: "both",

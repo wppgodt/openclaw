@@ -10,6 +10,15 @@ const mockSkillCommands = [
   },
 ];
 
+const mockPluginCommands = [
+  {
+    name: "tts",
+    description: "Text to speech",
+    pluginId: "plugin-tts",
+    acceptsArgs: false,
+  },
+];
+
 const mockChatCommands: ChatCommandDefinition[] = [
   {
     key: "model",
@@ -91,14 +100,7 @@ vi.mock("../../plugins/command-specs.js", () => ({
   }),
 }));
 vi.mock("../../plugins/commands.js", () => ({
-  listPluginCommands: vi.fn(() => [
-    {
-      name: "tts",
-      description: "Text to speech",
-      pluginId: "plugin-tts",
-      acceptsArgs: false,
-    },
-  ]),
+  listPluginCommands: vi.fn(() => mockPluginCommands),
 }));
 vi.mock("../../config/config.js", () => ({
   getRuntimeConfig: vi.fn(() => ({})),
@@ -391,6 +393,44 @@ describe("commands.list handler", () => {
     const { commands } = payload as { commands: Array<{ name: string; source: string }> };
     const plugin = commands.find((c) => c.source === "plugin");
     expect(plugin?.name).toBe("discord_tts");
+  });
+
+  it("dedupes skill and plugin commands that differ only by hyphen vs underscore", () => {
+    mockSkillCommands.push({
+      skillName: "stock-account",
+      name: "stock_account",
+      description: "Read stock account",
+      acceptsArgs: true,
+    });
+    mockPluginCommands.push({
+      name: "stock-account",
+      description: "Read stock account",
+      pluginId: "stock-tools",
+      acceptsArgs: true,
+    });
+    try {
+      const { payload } = callHandler({ scope: "text" });
+      const { commands } = payload as {
+        commands: Array<{ name: string; source: string; textAliases?: string[] }>;
+      };
+      const matches = commands.filter(
+        (command) => command.name === "stock-account" || command.name === "stock_account",
+      );
+      expect(matches).toEqual([
+        {
+          name: "stock-account",
+          description: "Read stock account",
+          pluginId: undefined,
+          source: "plugin",
+          scope: "both",
+          acceptsArgs: true,
+          textAliases: ["/stock-account"],
+        },
+      ]);
+    } finally {
+      mockSkillCommands.pop();
+      mockPluginCommands.pop();
+    }
   });
 
   it("excludes args when includeArgs=false", () => {

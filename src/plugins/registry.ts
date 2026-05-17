@@ -2711,7 +2711,11 @@ export function createPluginRegistry(registryParams: PluginRegistryParams) {
                 }
               },
               scheduleSessionTurn: async (schedule) => {
-                if (registryParams.activateGlobalSideEffects === false) {
+                if (!shouldCommitWorkflowSideEffect()) {
+                  return undefined;
+                }
+                const cron = getHostCronService();
+                if (!cron) {
                   return undefined;
                 }
                 await Promise.resolve();
@@ -2720,23 +2724,24 @@ export function createPluginRegistry(registryParams: PluginRegistryParams) {
                   pluginName: record.name,
                   origin: record.origin,
                   schedule,
-                  cron: getHostCronService(),
+                  cron,
                   shouldCommit: isLoadedRecordInActiveRegistry,
                   ownerRegistry: registry,
                 });
               },
               unscheduleSessionTurnsByTag: async (request) => {
-                if (registryParams.activateGlobalSideEffects === false) {
+                if (!shouldCommitWorkflowSideEffect()) {
+                  return { removed: 0, failed: 0 };
+                }
+                const cron = getHostCronService();
+                if (!cron) {
                   return { removed: 0, failed: 0 };
                 }
                 await Promise.resolve();
-                if (!isLoadedRecordInActiveRegistry()) {
-                  return { removed: 0, failed: 0 };
-                }
                 return unschedulePluginSessionTurnsByTag({
                   pluginId: record.id,
                   origin: record.origin,
-                  cron: getHostCronService(),
+                  cron,
                   request,
                 });
               },

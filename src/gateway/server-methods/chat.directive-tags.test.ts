@@ -3353,13 +3353,15 @@ describe("chat directive tag stripping for non-streaming final payloads", () => 
       expectBroadcast: false,
     });
 
-    const userUpdate = findUserUpdate();
-    const message = userUpdateMessage(userUpdate);
-    expect(userUpdate?.sessionFile.endsWith("sess.jsonl")).toBe(true);
-    expect(userUpdate?.sessionKey).toBe("main");
-    expect(message?.role).toBe("user");
-    expect(message?.content).toBe("quick command");
-    expect(typeof message?.timestamp).toBe("number");
+    await waitForAssertion(() => {
+      const userUpdate = findUserUpdate();
+      const message = userUpdateMessage(userUpdate);
+      expect(userUpdate?.sessionFile.endsWith("sess.jsonl")).toBe(true);
+      expect(userUpdate?.sessionKey).toBe("main");
+      expect(message?.role).toBe("user");
+      expect(message?.content).toBe("quick command");
+      expect(typeof message?.timestamp).toBe("number");
+    });
   });
 
   it("emits a user transcript update when chat.send fails before an agent run starts", async () => {
